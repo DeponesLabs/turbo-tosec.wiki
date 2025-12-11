@@ -6,7 +6,7 @@ Once `turbo-tosec` has finished its job, you are left with a powerful `.duckdb` 
 
 ## 🛠️ Step 1: Opening the Database
 
-I recommend **DBeaver Community Edition** (Free & Open Source) to browse your data. It has native support for DuckDB.
+We recommend **DBeaver Community Edition** (Free & Open Source) to browse your data. It has native support for DuckDB.
 
 ### How to Connect (DBeaver)
 1.  **Download & Install:** Get [DBeaver Community](https://dbeaver.io/download/).
