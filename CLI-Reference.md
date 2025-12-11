@@ -31,8 +31,17 @@ Converts DuckDB databases to/from Parquet files for use in other data tools (Exc
 | `-o, --export-file` | **Export:** Create a Parquet file from the DB. | `-o "backup.parquet"` |
 | `-i, --import-file` | **Import:** Read a Parquet file into the DB. | `-i "data.parquet"` |
 
-**Example: Exporting to Parquet**
+### Examples
 
+**1. Exporting to Parquet**
+*Exports the contents of `tosec.duckdb` to a compressed Parquet file.*
 ```bash
 turbo-tosec parquet -d "tosec.duckdb" -o "tosec_backup.parquet"
+````
+
+**2. Importing from Parquet**
+*Reads data from `tosec_backup.parquet` and appends it into `tosec.duckdb`.*
+
+```bash
+turbo-tosec parquet -d "tosec.duckdb" -i "tosec_backup.parquet"
 ```
