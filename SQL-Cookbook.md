@@ -1,6 +1,6 @@
 # 🍳 SQL Cookbook: Querying Your Collection
 
-Once `turbo-tosec` has finished its job, you are left with a powerful `.duckdb` (or `.parquet`) file. This guide explains how to open it and provides useful SQL snippets to explore your retro gaming archive.
+Once `turbo-tosec` has finished its job, you are left with a powerful `.duckdb` database. This guide explains how to open it and provides useful SQL recipes to explore your retro gaming archive.
 
 ---
 
@@ -24,98 +24,130 @@ All your data resides in the main table called **`roms`**.
 
 | Column | Type | Description |
 | :--- | :--- | :--- |
-| `dat_filename` | VARCHAR | The source DAT file name (e.g., `Amiga - Games.dat`). |
+| `dat_filename` | VARCHAR | Source DAT file name (e.g., `Amiga - Games.dat`). |
 | `platform` | VARCHAR | Extracted platform name (e.g., `Commodore Amiga`). |
-| `game_name` | VARCHAR | The title of the game/software. |
+| `category` | VARCHAR | Sub-category (e.g., `Games`, `Applications`, `Educational`). |
+| `game_name` | VARCHAR | The full raw name from the DAT XML. |
+| `title` | VARCHAR | **Cleaned title** (No brackets, no metadata). |
+| `release_year` | INTEGER | **Parsed Year** (e.g., `1993`). |
 | `description` | VARCHAR | Detailed description from the DAT. |
-| `rom_name` | VARCHAR | The actual filename of the ROM inside a zip. |
-| `size` | BIGINT | File size in bytes. |
+| `rom_name` | VARCHAR | The actual filename of the ROM inside the archive. |
+| `size` | BIGINT | File size in **bytes**. |
 | `crc`, `md5`, `sha1` | VARCHAR | Hash checksums for verification. |
 | `status` | VARCHAR | Dump status (e.g., `good`, `baddump`). |
-| `system` | VARCHAR | Parent folder name of the DAT file. |
+| `system` | VARCHAR | Parent folder name (System grouping). |
 
 ---
 
 ## 🍲 Recipes (Example Queries)
 
-You can run these SQL queries in DBeaver's "SQL Editor".
+Run these queries in your SQL Editor to extract insights.
 
 ### 1. Basic Search (Case Insensitive)
-Find all games containing "Mario" in their title.
+Find all games containing "Mario" in their cleaned title.
 ```sql
-SELECT game_name, rom_name, platform 
+SELECT title, release_year, platform 
 FROM roms 
-WHERE game_name ILIKE '%Mario%'; 
--- ILIKE means "Insensitive LIKE" (ignores case)
-````
+WHERE title ILIKE '%Mario%'
+ORDER BY release_year;
+-- ILIKE is specific to DuckDB/PostgreSQL (Case Insensitive)
 
-### 2\. Verify a Specific ROM
+```
 
-You have a file on your disk and want to know if it's in the TOSEC set.
+### 2. Storage Analysis (Size by Platform)
+
+Which system takes up the most space? (Converts Bytes to GB).
+
+```sql
+SELECT 
+    platform, 
+    COUNT(*) as rom_count,
+    ROUND(SUM(size) / 1024 / 1024 / 1024, 2) as size_gb
+FROM roms 
+GROUP BY platform 
+ORDER BY size_gb DESC;
+
+```
+
+### 3. The "Golden Era" Query
+
+Find all games released between 1990 and 1995 for a specific platform.
+
+```sql
+SELECT title, release_year 
+FROM roms 
+WHERE platform = 'Commodore Amiga' 
+  AND release_year BETWEEN 1990 AND 1995
+ORDER BY release_year DESC;
+
+```
+
+### 4. Verify a Specific File (MD5)
+
+You have a file on your disk and want to identify it.
 *(Replace the hash with your file's MD5)*
 
 ```sql
 SELECT * FROM roms 
 WHERE md5 = 'd41d8cd98f00b204e9800998ecf8427e';
+
 ```
 
-### 3\. Count Games by Platform
+### 5. Find "Bad Dumps"
 
-Which system has the most ROMs in your collection?
-
-```sql
-SELECT platform, COUNT(*) as rom_count 
-FROM roms 
-GROUP BY platform 
-ORDER BY rom_count DESC;
-```
-
-### 4\. Find "Bad Dumps"
-
-List ROMs that are marked as bad or unverified.
+List ROMs marked as corrupt or unverified in the DATs.
 
 ```sql
-SELECT game_name, rom_name, status 
+SELECT game_name, status, dat_filename
 FROM roms 
 WHERE status != 'good';
+
 ```
 
-### 5\. Find Duplicates (by Hash)
+### 6. Find Duplicates (Cross-DAT)
 
-Find ROMs that appear in multiple DAT files (same content, different name/location).
+Find the same ROM (identical hash) appearing in different collections.
 
 ```sql
-SELECT md5, COUNT(*) as copies, STRING_AGG(dat_filename, ', ') as sources
+SELECT md5, COUNT(*) as copies, LIST(dat_filename) as found_in
 FROM roms
 GROUP BY md5
-HAVING COUNT(*) > 1;
+HAVING COUNT(*) > 1
+ORDER BY copies DESC
+LIMIT 50;
+
 ```
 
-### 6\. Export a List to CSV
+### 7. Export a List to CSV
 
-Want to share a list of your Commodore 64 games?
+Export your filtered list to a file.
 
 ```sql
 COPY (
-    SELECT game_name, rom_name 
+    SELECT title, release_year, rom_name 
     FROM roms 
-    WHERE platform = 'Commodore 64'
-) TO 'c64_games.csv' (HEADER, DELIMITER ',');
+    WHERE platform = 'Sony PlayStation'
+) TO 'ps1_games.csv' (HEADER, DELIMITER ',');
+
 ```
 
------
+---
 
 ## 📦 Querying Parquet Files Directly
 
-If you used the `parquet` command to export your data, you don't even need to import it back to query it\! You can query the file directly from the disk.
+If you used the `parquet` command or have a folder of staged parquet files, you don't even need to import them back! DuckDB can query the file system directly.
 
-**Using DuckDB CLI or DBeaver:**
+**Query a single file:**
 
 ```sql
--- Read directly from the file without creating a table
-SELECT * FROM read_parquet('path/to/your/backup.parquet') 
-WHERE game_name ILIKE '%Zelda%' 
-LIMIT 20;
+SELECT * FROM read_parquet('backup.parquet') LIMIT 10;
+
 ```
+
+**Query an entire folder (Glob Pattern):**
+This is extremely fast and acts like a virtual database.
+
+```sql
+SELECT COUNT(*) FROM read_parquet('temp_chunks/*.parquet');
 
 ```
