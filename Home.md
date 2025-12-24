@@ -61,3 +61,12 @@ The parser automatically detects the file signature (Magic Bytes / Header):
 
 This project is licensed under the **GPL v3**.
 Developed by **Depones Labs**.
+
+---
+
+## 📚 Documentation Index
+
+* **[[Usage Guide|Usage]]**: Command line arguments, strategies (`--staged` vs `--direct`), and performance tuning.
+* **[[Architecture & Internals|Architecture]]**: Deep dive into the ETL pipeline, Parquet handling, and DuckDB schema.
+* **[[SQL Cookbook]]**: Ready-to-use SQL recipes to analyze your collection (Duplicates, Storage Stats, etc.).
+* **[[Troubleshooting & FAQ|Troubleshooting]]**: Solutions for OOM errors, HDD performance, and common questions.
