@@ -17,40 +17,61 @@ turbo-tosec <command> [arguments]
 
 ---
 
-## 1. The `scan` Command
+## 1. The scan Command
 
 The core function of the application. It traverses the input directory, detects TOSEC versions, and ingests data.
 
-### Basic Usage
+### Basic Usage (Default)
 
-To scan a folder using the default settings (Legacy/DOM mode):
+By default, **Turbo-TOSEC** uses the **Staged (ETL)** strategy. This is the safest method for large datasets as it prevents memory overflows by using temporary files.
+
+To scan a folder using the default settings:
 
 ```bash
 turbo-tosec scan --input "C:\Retro\TOSEC_DATs"
 
 ```
 
+---
+
 ### Ingestion Strategies (Critical)
 
-Choose the strategy that fits your hardware and dataset size:
+You can override the default behavior to optimize for your specific hardware or dataset size using the flags below.
 
 #### A. Direct Mode (`--direct`)
 
-**Best for:** High-performance SSDs, sufficient RAM, and speed.
-Streams XML data directly into Apache Arrow buffers in memory, then performs a Zero-Copy insert into DuckDB. Minimal disk I/O.
+**Best for:** High-performance SSDs, sufficient RAM, and pure speed.
+**Flag:** `--direct`
+
+Streams XML data directly into Apache Arrow buffers in memory, then performs a "Zero-Copy" insert into DuckDB. Minimal disk I/O but requires more RAM.
 
 ```bash
 turbo-tosec scan -i "./dats" --direct
 
 ```
 
-#### B. Staged Mode (`--staged`)
+#### B. Staged Mode (Default)
 
 **Best for:** Massive datasets (All TOSEC), systems with limited RAM, or HDDs.
-Worker processes parse XML and write temporary **Parquet** files to disk (`--temp-dir`). Once parsing is complete, the main process performs a bulk load. This is the safest method for preventing OOM (Out of Memory) errors.
+**Flag:** `(None needed)` or explicit `--staged`
+
+Worker processes parse XML and write temporary Parquet files to disk (`--temp-dir`). Once parsing is complete, the main process performs a bulk load into DuckDB. This prevents OOM (Out of Memory) errors.
 
 ```bash
+# Explicit command (same as default):
 turbo-tosec scan -i "./dats" --staged --workers 4
+
+```
+
+#### C. Legacy Mode (`--legacy`)
+
+**Best for:** Small datasets or debugging.
+**Flag:** `--legacy`
+
+Uses the standard DOM parsing method (In-Memory). This was the default behavior in v1.0 but is now optional. It loads entire XML trees into RAM before processing.
+
+```bash
+turbo-tosec scan -i "./dats" --legacy
 
 ```
 
@@ -143,8 +164,9 @@ turbo-tosec parquet --db "new_tosec.duckdb" --import-file "tosec_backup.parquet"
 | `--input` | `-i` | Input directory path containing `.dat` files. | **Required** |
 | `--output` | `-o` | Output DuckDB filename. | `tosec.duckdb` |
 | `--workers` | `-w` | Number of worker processes (0 = Auto). | `1` |
+| `--staged` |  | Use Staged (Stream -> Parquet -> DB) strategy. | `True` |
 | `--direct` |  | Use Direct (Stream -> Arrow) strategy. | `False` |
-| `--staged` |  | Use Staged (Stream -> Parquet -> DB) strategy. | `False` |
+| `--legacy` |  | Use Legacy (DOM -> Memory) strategy. | `False` |
 | `--batch-size` | `-b` | Rows per transaction commit (Legacy/Direct only). | `1000` |
 | `--temp-dir` |  | Directory for temp chunks (Staged mode). | `temp_chunks` |
 | `--db-memory` |  | Max RAM for DuckDB (e.g., '8GB', '75%'). | `75%` |
